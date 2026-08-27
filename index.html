@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X̄-R Control Chart — SPC</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f7f7f5; --bg3: #f0eeea;
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+    --border: rgba(0,0,0,.12); --border2: rgba(0,0,0,.22);
+    --blue: #185FA5; --green: #3B6D11; --red: #A32D2D;
+    --green-bg: #EAF3DE; --green-text: #3B6D11;
+    --red-bg: #FCEBEB; --red-text: #A32D2D;
+    --amber: #EF9F27; --amber-bg: #FEF3D7; --amber-text: #8A5A00;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #252523; --bg3: #2c2c2a;
+      --text: #e8e6e0; --text2: #b4b2a9; --text3: #888780;
+      --border: rgba(255,255,255,.12); --border2: rgba(255,255,255,.22);
+      --green-bg: #173404; --green-text: #97C459;
+      --red-bg: #501313; --red-text: #F09595;
+      --amber-bg: #3d2a00; --amber-text: #EF9F27;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 14px; color: var(--text); background: var(--bg3); min-height: 100vh; }
+  .container { max-width: 900px; margin: 0 auto; padding: 1rem; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding: .75rem 1.25rem; background: var(--bg); border: .5px solid var(--border); border-radius: var(--radius-lg); flex-wrap: wrap; gap: 8px; }
+  .header h1 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .header-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .tab { padding: 6px 16px; border: .5px solid var(--border); border-radius: var(--radius); cursor: pointer; font-size: 13px; background: var(--bg2); color: var(--text2); transition: all .15s; display: flex; align-items: center; gap: 5px; }
+  .tab.active { background: var(--bg); color: var(--text); border-color: var(--border2); font-weight: 500; }
+  .tab:hover { background: var(--bg); }
+  .card { background: var(--bg); border: .5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: .75rem; display: flex; align-items: center; gap: 6px; }
+  .row { display: flex; gap: 8px; margin-bottom: .5rem; align-items: center; flex-wrap: wrap; }
+  .label { font-size: 12px; color: var(--text2); min-width: 80px; }
+  input, select { height: 32px; border: .5px solid var(--border); border-radius: var(--radius); padding: 0 8px; font-size: 13px; background: var(--bg); color: var(--text); outline: none; transition: border-color .15s; }
+  input:focus, select:focus { border-color: var(--border2); }
+  input.meas { width: 72px; text-align: center; }
+  .btn { height: 32px; padding: 0 14px; border: .5px solid var(--border2); border-radius: var(--radius); cursor: pointer; font-size: 13px; background: transparent; color: var(--text); display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+  .btn:hover { background: var(--bg2); }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--text); color: var(--bg); border-color: transparent; }
+  .btn-primary:hover { opacity: .85; }
+  .btn-success { color: var(--green-text); border-color: #97C459; }
+  .btn-success:hover { background: var(--green-bg); }
+  .btn-danger { color: var(--red-text); border-color: #F09595; }
+  .btn-danger:hover { background: var(--red-bg); }
+  .btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: .75rem; }
+  .metric { background: var(--bg2); border-radius: var(--radius); padding: .6rem .75rem; }
+  .metric .val { font-size: 18px; font-weight: 600; line-height: 1.2; }
+  .metric .lbl { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .chart-wrap { position: relative; width: 100%; margin-bottom: .5rem; }
+  .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius); font-size: 11px; font-weight: 500; }
+  .badge-ok { background: var(--green-bg); color: var(--green-text); }
+  .badge-ooc { background: var(--red-bg); color: var(--red-text); }
+  .badge-warn { background: var(--amber-bg); color: var(--amber-text); }
+  .lot-table { width: 100%; font-size: 12px; border-collapse: collapse; table-layout: fixed; }
+  .lot-table th { text-align: left; padding: 4px 6px; border-bottom: .5px solid var(--border); color: var(--text2); font-weight: 500; }
+  .lot-table td { padding: 4px 6px; border-bottom: .5px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lot-table tr:hover td { background: var(--bg2); }
+  .ooc-row td { color: var(--red-text); }
+  .sc-item { background: var(--bg2); border-radius: var(--radius); padding: .75rem; border: .5px solid var(--border); margin-bottom: 8px; }
+  .sc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+  .save-indicator { font-size: 11px; color: var(--text2); display: flex; align-items: center; gap: 4px; }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: #639922; flex-shrink: 0; }
+  .meas-inputs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .alert-ooc { background: var(--red-bg); border: .5px solid #F09595; border-radius: var(--radius); padding: .5rem .75rem; font-size: 12px; color: var(--red-text); margin-bottom: .5rem; display: none; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg); border: .5px solid var(--border2); border-radius: var(--radius); padding: .6rem 1rem; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.15); display: none; z-index: 999; }
+  .toast.show { display: block; animation: fadeIn .2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--text2); }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-line { width: 20px; height: 2px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── Modal (Edit Lot) ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg); border: .5px solid var(--border2); border-radius: var(--radius-lg); padding: 1.25rem; width: 100%; max-width: 480px; box-shadow: 0 8px 32px rgba(0,0,0,.2); animation: fadeIn .15s ease; }
+  .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 1rem; display: flex; align-items: center; gap: 6px; }
+  .modal .row { margin-bottom: .6rem; }
+  .modal .label { min-width: 70px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; padding-top: .75rem; border-top: .5px solid var(--border); }
+
+  /* CPK badge */
+  .cpk-value { font-size: 18px; font-weight: 700; }
+  .cpk-good { color: var(--green-text); }
+  .cpk-warn { color: var(--amber-text); }
+  .cpk-bad  { color: var(--red-text); }
+
+  /* ── Multi-SC Entry Rows ── */
+  .sc-entry-row { border: .5px solid var(--border); border-radius: var(--radius); padding: .6rem .75rem; margin-bottom: 6px; background: var(--bg2); }
+  .sc-entry-header { display: flex; align-items: center; gap: 8px; margin-bottom: .5rem; flex-wrap: wrap; }
+  .sc-entry-name { font-weight: 600; font-size: 13px; min-width: 80px; }
+  .sc-entry-spec { font-size: 11px; color: var(--text3); }
+  .sc-entry-preview { font-size: 11px; color: var(--text2); margin-left: auto; }
+  .sc-entry-ooc { font-size: 11px; color: var(--red-text); font-weight: 600; }
+  .sc-entry-ok  { font-size: 11px; color: var(--green-text); }
+  .sc-meas-wrap { display: flex; gap: 4px; flex-wrap: wrap; }
+  .sc-meas-wrap input { width: 68px; text-align: center; }
+
+  @media (max-width: 600px) {
+    .container { padding: .5rem; }
+    .header h1 { font-size: 15px; }
+    .sc-meas-wrap input { width: 54px; }
+  }
+
+  /* ── Calendar Date Picker (3-mode: day/month/year) ── */
+  .cal-wrap { position: relative; display: inline-flex; align-items: center; }
+  .cal-btn { height: 32px; padding: 0 10px; border: .5px solid var(--border2); border-radius: var(--radius); cursor: pointer; font-size: 12px; background: var(--bg); color: var(--text); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .cal-btn:hover { background: var(--bg2); }
+  .cal-btn .cal-icon { font-size: 14px; color: var(--blue); }
+  .cal-popup { position: absolute; top: 36px; left: 0; z-index: 300; background: var(--bg); border: .5px solid var(--border2); border-radius: var(--radius-lg); box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 0; display: none; width: 252px; animation: fadeIn .12s ease; }
+  .cal-popup.open { display: block; }
+  /* header bar */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px; border-bottom: .5px solid var(--border); }
+  .cal-title { font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 6px; border-radius: 6px; color: var(--text); }
+  .cal-title:hover { background: var(--bg2); }
+  .cal-nav { background: none; border: none; cursor: pointer; color: var(--text2); font-size: 16px; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .cal-nav:hover { background: var(--bg2); color: var(--text); }
+  /* day grid */
+  .cal-body { padding: 6px 8px 8px; }
+  .cal-wdays { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 3px; }
+  .cal-wday { text-align: center; font-size: 10px; font-weight: 600; color: var(--text3); padding: 2px 0; }
+  .cal-days { display: grid; grid-template-columns: repeat(7,1fr); gap: 1px; }
+  .cal-cell { text-align: center; font-size: 12px; padding: 5px 2px; border-radius: 6px; cursor: pointer; border: none; background: none; color: var(--text); width: 100%; }
+  .cal-cell:hover:not(:disabled) { background: var(--bg2); }
+  .cal-cell.today { font-weight: 700; color: var(--blue); }
+  .cal-cell.sel { background: var(--text) !important; color: var(--bg) !important; font-weight: 600; }
+  .cal-cell.in-range { background: var(--bg3); border-radius: 0; }
+  .cal-cell.range-s { background: var(--text) !important; color: var(--bg) !important; border-radius: 6px 0 0 6px; }
+  .cal-cell.range-e { background: var(--text) !important; color: var(--bg) !important; border-radius: 0 6px 6px 0; }
+  .cal-cell.range-se { background: var(--text) !important; color: var(--bg) !important; border-radius: 6px; }
+  .cal-cell.other { color: var(--text3); }
+  .cal-cell:disabled { color: var(--text3); opacity: .4; cursor: default; }
+  /* month grid (12 cells) */
+  .cal-months { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; padding: 8px; }
+  .cal-mcell { font-size: 12px; padding: 8px 4px; text-align: center; border-radius: 6px; cursor: pointer; border: none; background: none; color: var(--text); }
+  .cal-mcell:hover { background: var(--bg2); }
+  .cal-mcell.sel { background: var(--text); color: var(--bg); font-weight: 600; }
+  .cal-mcell.cur-m { font-weight: 700; color: var(--blue); }
+  /* year grid (4x3 = 12 cells decade) */
+  .cal-years { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; padding: 8px; }
+  .cal-ycell { font-size: 12px; padding: 8px 2px; text-align: center; border-radius: 6px; cursor: pointer; border: none; background: none; color: var(--text); }
+  .cal-ycell:hover { background: var(--bg2); }
+  .cal-ycell.sel { background: var(--text); color: var(--bg); font-weight: 600; }
+  .cal-ycell.cur-y { font-weight: 700; color: var(--blue); }
+  .cal-ycell.out { color: var(--text3); }
+  /* footer presets */
+  .cal-footer { border-top: .5px solid var(--border); padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .cal-preset { font-size: 11px; padding: 2px 7px; border: .5px solid var(--border); border-radius: 5px; cursor: pointer; background: none; color: var(--text2); }
+  .cal-preset:hover { background: var(--bg2); color: var(--text); }
+  /* range wrapper (2 pickers side by side) */
+  .cal-range-wrap { display: inline-flex; align-items: center; gap: 4px; }
+  .cal-sep { font-size: 12px; color: var(--text3); }
+
+  /* ── Print Styles ── */
+  @media print {
+    body { background: #fff !important; }
+    .container { max-width: 100%; padding: 0; }
+    .header-actions, .tabs, #pane-entry, #pane-setup, #pane-history,
+    .date-range-wrap, .btn-print, .btn-refresh-chart,
+    #chartStats .card-title { display: none !important; }
+    #pane-chart { display: block !important; }
+    .card { border: 1px solid #ddd !important; break-inside: avoid; page-break-inside: avoid; }
+    .chart-wrap { height: 220px !important; }
+    #print-header { display: block !important; }
+    .print-filter-info { display: block !important; }
+    canvas { max-width: 100% !important; }
+  }
+  #print-header { display: none; padding: .5rem 0 1rem; }
+  #print-header h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  #print-header .print-meta { font-size: 12px; color: #555; }
+  .print-filter-info { display: none; font-size: 12px; color: var(--text2); margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1><i class="ti ti-chart-line"></i> X̄-R Control Chart <span style="font-size:12px;font-weight:400;color:var(--text3);margin-left:4px">SPC System</span></h1>
+  <div class="header-actions">
+    <button class="btn btn-success btn-sm" onclick="exportJSON()"><i class="ti ti-download"></i> Export JSON</button>
+    <label class="btn btn-sm" style="cursor:pointer"><i class="ti ti-upload"></i> Import JSON<input type="file" accept=".json" onchange="importJSON(event)" style="display:none"></label>
+    <div class="save-indicator"><span class="save-dot" id="saveDot"></span><span id="saveText">โหลด...</span></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('entry')" id="tab-entry"><i class="ti ti-edit"></i> บันทึกค่า</div>
+  <div class="tab" onclick="showTab('chart')" id="tab-chart"><i class="ti ti-chart-area"></i> กราฟ</div>
+  <div class="tab" onclick="showTab('setup')" id="tab-setup"><i class="ti ti-settings"></i> ตั้งค่า</div>
+  <div class="tab" onclick="showTab('history')" id="tab-history"><i class="ti ti-history"></i> ประวัติ</div>
+</div>
+
+<!-- SETUP TAB -->
+<div id="pane-setup" style="display:none">
+  <div class="card">
+    <div class="card-title"><i class="ti ti-box"></i> ชิ้นงานและ SC Points</div>
+    <div class="row">
+      <span class="label">ชื่อชิ้นงาน</span>
+      <input id="partName" placeholder="เช่น Part-A001" style="width:200px" onkeydown="if(event.key==='Enter')addPart()">
+      <button class="btn btn-primary btn-sm" onclick="addPart()"><i class="ti ti-plus"></i> เพิ่มชิ้นงาน</button>
+    </div>
+    <div id="partList" style="margin-top:.75rem"></div>
+  </div>
+</div>
+
+<!-- ENTRY TAB -->
+<div id="pane-entry">
+  <div class="card">
+    <div class="card-title"><i class="ti ti-clipboard"></i> บันทึกค่าวัด</div>
+    <!-- Part + header info -->
+    <div class="row">
+      <span class="label">ชิ้นงาน</span>
+      <select id="selPart" onchange="renderEntryForm()" style="width:200px">
+        <option value="">-- เลือกชิ้นงาน --</option>
+      </select>
+    </div>
+    <div class="row" id="entryHeaderRow" style="display:none">
+      <span class="label">Lot No.</span>
+      <input id="lotNo" placeholder="LOT-001" style="width:130px">
+      <span class="label" style="margin-left:4px">วันที่</span>
+      <input type="date" id="measDate" style="width:150px">
+    </div>
+
+    <!-- Dynamic SC rows -->
+    <div id="entryScRows" style="margin-top:.5rem"></div>
+
+    <!-- placeholder when no part -->
+    <div id="entryPlaceholder" style="padding:.75rem 0;font-size:12px;color:var(--text3)">
+      <i class="ti ti-info-circle"></i> เลือกชิ้นงานเพื่อแสดงจุดควบคุม SC ทั้งหมด
+    </div>
+
+    <div id="alertOOC" class="alert-ooc" style="margin-top:.5rem"><i class="ti ti-alert-triangle"></i> <strong>Out of Control!</strong> พบค่าวัดเกินขอบเขต Control Limit</div>
+    <div class="row" id="entryActions" style="margin-top:.75rem;display:none">
+      <button class="btn btn-primary" onclick="addLot()"><i class="ti ti-check"></i> บันทึก Lot</button>
+      <button class="btn" onclick="clearEntry()"><i class="ti ti-x"></i> ล้างค่า</button>
+    </div>
+  </div>
+  <div class="card" id="quickSummaryCard" style="display:none">
+    <div class="card-title"><i class="ti ti-chart-bar"></i> สรุปเดือนนี้ — <span id="summaryTitle"></span></div>
+    <div class="metric-grid" id="summaryMetrics"></div>
+  </div>
+</div>
+
+<!-- CHART TAB -->
+<div id="pane-chart" style="display:none">
+  <!-- Print Header (hidden on screen) -->
+  <div id="print-header">
+    <h2>X&#772;-R Control Chart &#8212; SPC Report</h2>
+    <div class="print-meta" id="printMeta"></div>
+  </div>
+
+  <div class="card" style="padding:.75rem 1rem">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <select id="chartPart" onchange="updateChartSC()" style="width:160px"><option value="">-- ชิ้นงาน --</option></select>
+      <select id="chartSC" onchange="renderChart()" style="width:160px"><option value="">-- SC Point --</option></select>
+
+      <!-- Date Range: Start -->
+      <div class="cal-range-wrap">
+        <div class="cal-wrap" id="calWrapS">
+          <button class="cal-btn" onclick="calToggle('S')">
+            <i class="ti ti-calendar cal-icon"></i>
+            <span id="calLabelS">เริ่มต้น</span>
+          </button>
+          <div class="cal-popup" id="calPopupS"></div>
+        </div>
+        <span class="cal-sep">–</span>
+        <div class="cal-wrap" id="calWrapE">
+          <button class="cal-btn" onclick="calToggle('E')">
+            <i class="ti ti-calendar cal-icon"></i>
+            <span id="calLabelE">สิ้นสุด</span>
+          </button>
+          <div class="cal-popup" id="calPopupE"></div>
+        </div>
+      </div>
+
+      <button class="btn btn-sm btn-refresh-chart" onclick="renderChart()"><i class="ti ti-refresh"></i> รีเฟรช</button>
+      <button class="btn btn-sm btn-print" onclick="printChart()" style="color:var(--blue);border-color:var(--blue)"><i class="ti ti-printer"></i> พิมพ์รายงาน</button>
+    </div>
+    <div class="print-filter-info" id="chartFilterInfo"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">X̄ Chart (ค่าเฉลี่ย)</div>
+    <div class="legend-row">
+      <span class="legend-item"><span class="legend-dot" style="background:#185FA5"></span>X̄</span>
+      <span class="legend-item"><span class="legend-line" style="background:#E24B4A;border-top:2px dashed #E24B4A"></span>UCL/LCL</span>
+      <span class="legend-item"><span class="legend-line" style="background:#1D9E75;border-top:2px dashed #1D9E75"></span>CL</span>
+      <span class="legend-item"><span class="legend-line" style="background:#D85A30;border-top:2px dotted #D85A30"></span>USL/LSL</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#E24B4A"></span>OOC</span>
+    </div>
+    <div class="chart-wrap" style="height:240px"><canvas id="xbarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">R Chart (Range)</div>
+    <div class="chart-wrap" style="height:190px"><canvas id="rChart"></canvas></div>
+  </div>
+  <div class="card" id="chartStats" style="display:none">
+    <div class="card-title"><i class="ti ti-info-circle"></i> Control Limits & CPK</div>
+    <div class="metric-grid" id="clMetrics"></div>
+    <div id="cpkExplain" style="font-size:11px;color:var(--text3);margin-top:.25rem"></div>
+  </div>
+</div>
+
+<!-- HISTORY TAB -->
+<div id="pane-history" style="display:none">
+  <div class="card" style="padding:.75rem 1rem">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <select id="histPart" onchange="updateHistSC()" style="width:160px"><option value="">-- ชิ้นงาน --</option></select>
+      <select id="histSC" onchange="loadHistory()" style="width:160px"><option value="">-- SC Point --</option></select>
+      <!-- Calendar Month Picker for History -->
+      <div class="cal-wrap" id="calWrapH">
+        <button class="cal-btn" onclick="calToggle('H')">
+          <i class="ti ti-calendar cal-icon"></i>
+          <span id="calLabelH">เลือกเดือน</span>
+        </button>
+        <div class="cal-popup" id="calPopupH"></div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="clearMonthData()"><i class="ti ti-trash"></i> ลบเดือนนี้</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><i class="ti ti-table"></i> ข้อมูล Lot</div>
+    <div style="overflow-x:auto">
+      <table class="lot-table">
+        <thead><tr>
+          <th style="width:100px">Lot No.</th>
+          <th style="width:80px">วันที่</th>
+          <th style="width:55px">x1</th><th style="width:55px">x2</th>
+          <th style="width:55px">x3</th><th style="width:55px">x4</th>
+          <th style="width:55px">x5</th>
+          <th style="width:65px">X̄</th>
+          <th style="width:55px">R</th>
+          <th style="width:55px">สถานะ</th>
+          <th style="width:70px">จัดการ</th>
+        </tr></thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3><i class="ti ti-edit"></i> แก้ไข Lot</h3>
+    <input type="hidden" id="editIdx">
+    <div class="row">
+      <span class="label">Lot No.</span>
+      <input id="editLotNo" style="width:160px">
+    </div>
+    <div class="row">
+      <span class="label">วันที่</span>
+      <input type="date" id="editDate" style="width:160px">
+    </div>
+    <div class="row" style="align-items:flex-start">
+      <span class="label" style="padding-top:6px">ค่าวัด</span>
+      <div class="meas-inputs">
+        <input class="meas" id="em1" type="number" step="0.001">
+        <input class="meas" id="em2" type="number" step="0.001">
+        <input class="meas" id="em3" type="number" step="0.001">
+        <input class="meas" id="em4" type="number" step="0.001">
+        <input class="meas" id="em5" type="number" step="0.001">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" onclick="deleteLot()"><i class="ti ti-trash"></i> ลบ Lot นี้</button>
+      <button class="btn btn-sm" onclick="closeModal()"><i class="ti ti-x"></i> ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveLotEdit()"><i class="ti ti-check"></i> บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const A2=0.577, D3=0, D4=2.114;
+let parts = {}, xbarInst = null, rInst = null;
+const now = new Date();
+const MONTHS = [];
+for(let i=11;i>=0;i--){
+  const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+  MONTHS.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
+}
+const MN = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function monthLabel(ym){ const[y,m]=ym.split('-'); return MN[parseInt(m)-1]+' '+y; }
+
+let toastTimer;
+function showToast(msg, ok=true){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderColor = ok ? '#97C459' : '#F09595';
+  t.style.color = ok ? 'var(--green-text)' : 'var(--red-text)';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+function loadData(){
+  setSaveState('load');
+  try {
+    const raw = localStorage.getItem('spc_xbar_parts');
+    if(raw) parts = JSON.parse(raw);
+  } catch(e){ parts = {}; }
+  refreshSelects();
+  populateMonthDrops();   // called after parts is populated
+  setSaveState('ok');
+}
+
+function saveData(){
+  setSaveState('saving');
+  try { localStorage.setItem('spc_xbar_parts', JSON.stringify(parts)); setSaveState('ok'); }
+  catch(e){ setSaveState('err'); }
+}
+
+function setSaveState(s){
+  const dot = document.getElementById('saveDot');
+  const txt = document.getElementById('saveText');
+  if(s==='ok'){ dot.style.background='#639922'; txt.textContent='บันทึกแล้ว'; }
+  else if(s==='saving'){ dot.style.background='#EF9F27'; txt.textContent='กำลังบันทึก...'; }
+  else if(s==='err'){ dot.style.background='#E24B4A'; txt.textContent='บันทึกไม่สำเร็จ'; }
+  else { dot.style.background='#888780'; txt.textContent='โหลด...'; }
+}
+
+function exportJSON(){
+  const n = new Date();
+  const fname = `SPC_Backup_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.json`;
+  const blob = new Blob([JSON.stringify({exportedAt:n.toISOString(),version:'1.1',data:parts},null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=fname; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Export สำเร็จ: '+fname);
+}
+
+function importJSON(evt){
+  const file = evt.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const payload = JSON.parse(e.target.result);
+      const imported = payload.data || payload;
+      if(typeof imported!=='object'||Array.isArray(imported)) throw new Error();
+      const keys = Object.keys(imported);
+      if(!keys.length) throw new Error();
+      const merge = confirm(`พบข้อมูล ${keys.length} ชิ้นงาน\n\nกด OK = รวมกับข้อมูลเดิม\nกด Cancel = แทนที่ข้อมูลทั้งหมด`);
+      if(merge){
+        keys.forEach(k=>{
+          if(!parts[k]) parts[k]=imported[k];
+          else {
+            (imported[k].scs||[]).forEach(sc=>{ if(!parts[k].scs.find(s=>s.name===sc.name)) parts[k].scs.push(sc); });
+            Object.keys(imported[k].data||{}).forEach(dk=>{
+              if(!parts[k].data) parts[k].data={};
+              if(!parts[k].data[dk]) parts[k].data[dk]=imported[k].data[dk];
+              else parts[k].data[dk]=[...parts[k].data[dk],...imported[k].data[dk]];
+            });
+          }
+        });
+        showToast('Import สำเร็จ (รวมข้อมูล)');
+      } else {
+        parts = imported;
+        showToast('Import สำเร็จ (แทนที่ข้อมูล)');
+      }
+      refreshSelects(); populateMonthDrops(); saveData();
+    } catch(err){ showToast('ไฟล์ไม่ถูกต้อง', false); }
+  };
+  reader.readAsText(file);
+  evt.target.value = '';
+}
+
+function refreshSelects(){
+  const opts = Object.keys(parts).map(p=>`<option value="${p}">${p}</option>`).join('');
+  ['selPart','chartPart','histPart'].forEach(id=>{
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = `<option value="">-- เลือกชิ้นงาน --</option>` + opts;
+    if(cur && parts[cur]) el.value = cur;
+  });
+  renderPartList();
+  renderEntryForm();
+}
+
+function renderPartList(){
+  const c = document.getElementById('partList');
+  if(!Object.keys(parts).length){ c.innerHTML='<div style="font-size:12px;color:var(--text2);padding:.5rem 0">ยังไม่มีชิ้นงาน — เพิ่มด้านบนได้เลย</div>'; return; }
+  c.innerHTML = Object.entries(parts).map(([pName, pData])=>{
+    const sid = pName.replace(/[^a-zA-Z0-9]/g,'_');
+    return `<div class="sc-item">
+      <div class="sc-header">
+        <strong style="font-size:13px"><i class="ti ti-box" style="font-size:14px;margin-right:4px"></i>${pName}</strong>
+        <button class="btn btn-sm btn-danger" onclick="removePart('${pName}')"><i class="ti ti-trash"></i> ลบ</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">SC Points (${(pData.scs||[]).length} จุด):</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:.75rem">
+        ${(pData.scs||[]).map(sc=>`
+          <div style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:.5px solid var(--border);border-radius:var(--radius);padding:4px 10px;font-size:12px">
+            <span style="font-weight:600">${sc.name}</span>
+            <span style="color:var(--text2)">USL: ${sc.usl}</span>
+            <span style="color:var(--text2)">LSL: ${sc.lsl}</span>
+            <span style="color:var(--text3)">Nom: ${sc.nom}</span>
+            <button onclick="removeSC('${pName}','${sc.name}')" style="border:none;background:none;cursor:pointer;color:var(--red-text);font-size:14px;padding:0;line-height:1;display:flex;align-items:center"><i class="ti ti-x"></i></button>
+          </div>`).join('')}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <input id="sc_name_${sid}" placeholder="ชื่อ SC เช่น Dia1" style="width:120px;height:28px;font-size:12px">
+        <input id="sc_usl_${sid}" type="number" placeholder="USL" style="width:72px;height:28px;font-size:12px" step="0.001">
+        <input id="sc_lsl_${sid}" type="number" placeholder="LSL" style="width:72px;height:28px;font-size:12px" step="0.001">
+        <input id="sc_nom_${sid}" type="number" placeholder="Nominal" style="width:80px;height:28px;font-size:12px" step="0.001">
+        <button class="btn btn-sm" onclick="addSC('${pName}')"><i class="ti ti-plus"></i> เพิ่ม SC</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function addPart(){
+  const n = document.getElementById('partName').value.trim();
+  if(!n) return alert('กรุณาระบุชื่อชิ้นงาน');
+  if(parts[n]) return alert('มีชิ้นงานนี้แล้ว');
+  parts[n] = {scs:[], data:{}};
+  document.getElementById('partName').value = '';
+  refreshSelects(); saveData();
+  showToast('เพิ่มชิ้นงาน "'+n+'" แล้ว');
+}
+
+function removePart(name){
+  if(!confirm(`ลบชิ้นงาน "${name}" และข้อมูลทั้งหมด?`)) return;
+  delete parts[name]; refreshSelects(); saveData();
+  showToast('ลบชิ้นงาน "'+name+'" แล้ว');
+}
+
+function addSC(partName){
+  const id = partName.replace(/[^a-zA-Z0-9]/g,'_');
+  const nm = document.getElementById(`sc_name_${id}`).value.trim();
+  const usl = parseFloat(document.getElementById(`sc_usl_${id}`).value);
+  const lsl = parseFloat(document.getElementById(`sc_lsl_${id}`).value);
+  const nom = parseFloat(document.getElementById(`sc_nom_${id}`).value);
+  if(!nm||isNaN(usl)||isNaN(lsl)) return alert('กรุณาระบุชื่อ SC, USL และ LSL');
+  if(usl<=lsl) return alert('USL ต้องมากกว่า LSL');
+  if(!parts[partName].scs) parts[partName].scs = [];
+  if(parts[partName].scs.find(s=>s.name===nm)) return alert('มี SC Point "'+nm+'" แล้ว');
+  parts[partName].scs.push({name:nm, usl, lsl, nom: isNaN(nom)?(usl+lsl)/2 : nom});
+  renderPartList(); renderEntryForm(); saveData();
+  showToast('เพิ่ม SC Point "'+nm+'" แล้ว');
+}
+
+function removeSC(partName, scName){
+  if(!confirm(`ลบ SC Point "${scName}"?`)) return;
+  parts[partName].scs = parts[partName].scs.filter(s=>s.name!==scName);
+  renderPartList(); saveData();
+}
+
+function updateSCList(){}  /* no longer used in entry tab */
+
+/* ── Render dynamic SC-entry form ─────────────────────────── */
+function renderEntryForm(){
+  const pName = document.getElementById('selPart').value;
+  const headerRow   = document.getElementById('entryHeaderRow');
+  const scRows      = document.getElementById('entryScRows');
+  const placeholder = document.getElementById('entryPlaceholder');
+  const actions     = document.getElementById('entryActions');
+  document.getElementById('alertOOC').style.display = 'none';
+  document.getElementById('quickSummaryCard').style.display = 'none';
+
+  if(!pName || !parts[pName] || !(parts[pName].scs||[]).length){
+    headerRow.style.display   = 'none';
+    actions.style.display     = 'none';
+    scRows.innerHTML          = '';
+    placeholder.style.display = 'block';
+    placeholder.innerHTML = pName
+      ? '<i class="ti ti-info-circle"></i> ยังไม่มี SC Point — ไปเพิ่มที่แท็บ <strong>ตั้งค่า</strong>'
+      : '<i class="ti ti-info-circle"></i> เลือกชิ้นงานเพื่อแสดงจุดควบคุม SC ทั้งหมด';
+    return;
+  }
+
+  placeholder.style.display = 'none';
+  headerRow.style.display   = 'flex';
+  actions.style.display     = 'flex';
+
+  const scs = parts[pName].scs;
+  scRows.innerHTML = scs.map((sc, si) => `
+    <div class="sc-entry-row" id="sc-row-${si}">
+      <div class="sc-entry-header">
+        <span class="sc-entry-name"><i class="ti ti-point" style="font-size:12px;margin-right:2px"></i>${sc.name}</span>
+        <span class="sc-entry-spec">USL: ${sc.usl} &nbsp;|&nbsp; LSL: ${sc.lsl} &nbsp;|&nbsp; Nom: ${sc.nom}</span>
+        <span class="sc-entry-preview" id="sc-preview-${si}"></span>
+      </div>
+      <div class="sc-meas-wrap">
+        ${[1,2,3,4,5].map(n => `<input type="number" step="0.001" placeholder="x${n}"
+          id="sc${si}_m${n}" oninput="previewScRow(${si})">`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function updateChartSC(){
+  const p = document.getElementById('chartPart').value;
+  const sel = document.getElementById('chartSC');
+  sel.innerHTML = '<option value="">-- SC Point --</option>';
+  if(p && parts[p] && parts[p].scs)
+    parts[p].scs.forEach(sc=>{ sel.innerHTML += `<option value="${sc.name}">${sc.name}</option>`; });
+  renderChart();
+}
+
+function updateHistSC(){
+  const p = document.getElementById('histPart').value;
+  const sel = document.getElementById('histSC');
+  sel.innerHTML = '<option value="">-- SC Point --</option>';
+  if(p && parts[p] && parts[p].scs)
+    parts[p].scs.forEach(sc=>{ sel.innerHTML += `<option value="${sc.name}">${sc.name}</option>`; });
+  loadHistory();
+}
+
+function populateMonthDrops(){
+  // Default chart range: earliest data found → today (set after loadData via initChartRange)
+  initChartRange();
+  // Init history month to current month
+  histSelYM = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const hd = new Date(now.getFullYear(),now.getMonth(),1);
+  calState.H.sel=hd; calState.H.viewY=hd.getFullYear(); calState.H.viewM=hd.getMonth();
+  const lbl = document.getElementById('calLabelH');
+  if(lbl) lbl.textContent=fmtMonthYear(hd);
+}
+
+function initChartRange(){
+  // Find the earliest date across all parts/data
+  let earliest = new Date(now.getFullYear(), now.getMonth()-2, 1);
+  Object.values(parts).forEach(p=>{
+    Object.values(p.data||{}).forEach(lots=>{
+      lots.forEach(l=>{ const d=new Date(l.date); if(d<earliest) earliest=d; });
+    });
+  });
+  const end = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  drpStart=earliest; drpEnd=end;
+  calState.S.sel=earliest; calState.E.sel=end;
+  calState.S.viewY=earliest.getFullYear(); calState.S.viewM=earliest.getMonth();
+  calState.E.viewY=end.getFullYear();      calState.E.viewM=end.getMonth();
+  const ls = document.getElementById('calLabelS');
+  const le = document.getElementById('calLabelE');
+  if(ls) ls.textContent=fmtDate(earliest);
+  if(le) le.textContent=fmtDate(end);
+}
+
+function getLotKey(p,sc,ym){ return `${p}||${sc}||${ym}`; }
+
+function getLotsForRange(pName, scName, startDate, endDate){
+  const sd = startDate instanceof Date ? startDate : new Date(startDate+'-01');
+  const ed = endDate   instanceof Date ? endDate   : new Date(endDate+'-01');
+  // Build set of all YYYY-MM keys present in data for this part+SC
+  const dataObj = (parts[pName]&&parts[pName].data) || {};
+  // collect all months that actually have data for this part+SC
+  const allYMs = Object.keys(dataObj)
+    .filter(k => k.startsWith(`${pName}||${scName}||`))
+    .map(k => k.split('||')[2]);
+
+  let all = [];
+  allYMs.forEach(ym => {
+    const [y,m] = ym.split('-').map(Number);
+    const ymDate = new Date(y, m-1, 1);
+    const sdMonth = new Date(sd.getFullYear(), sd.getMonth(), 1);
+    const edMonth = new Date(ed.getFullYear(), ed.getMonth(), 1);
+    if(ymDate >= sdMonth && ymDate <= edMonth){
+      const key = getLotKey(pName, scName, ym);
+      const lots = dataObj[key] || [];
+      all = all.concat(lots.map(l=>({...l, ym})));
+    }
+  });
+
+  // filter by exact date range
+  const sdTime = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate()).getTime();
+  const edTime = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate(), 23, 59, 59).getTime();
+  return all.filter(l => {
+    const t = new Date(l.date).getTime();
+    return t >= sdTime && t <= edTime;
+  }).sort((a,b)=> new Date(a.date)-new Date(b.date));
+}
+
+function calcLimits(lots){
+  if(!lots.length) return null;
+  const xbars = lots.map(l => l.vals.reduce((a,b)=>a+b,0)/l.vals.length);
+  const ranges = lots.map(l => Math.max(...l.vals)-Math.min(...l.vals));
+  const xdbar = xbars.reduce((a,b)=>a+b,0)/xbars.length;
+  const rbar = ranges.reduce((a,b)=>a+b,0)/ranges.length;
+  return { xdbar, rbar, ucl_x:xdbar+A2*rbar, lcl_x:xdbar-A2*rbar, ucl_r:D4*rbar, lcl_r:D3*rbar, xbars, ranges };
+}
+
+/* ── CPK Calculation ──────────────────────────────────────────
+   σ̂ = R̄ / d2   (d2 = 2.326 for n=5)
+   Cpu = (USL - X̄̄) / (3σ̂)
+   Cpl = (X̄̄ - LSL) / (3σ̂)
+   Cpk = min(Cpu, Cpl)
+─────────────────────────────────────────────────────────────── */
+const d2 = 2.326;
+function calcCpk(lims, sc){
+  if(!lims || !sc) return null;
+  const sigma = lims.rbar / d2;
+  if(sigma === 0) return null;
+  const cpu = (sc.usl - lims.xdbar) / (3 * sigma);
+  const cpl = (lims.xdbar - sc.lsl) / (3 * sigma);
+  const cpk = Math.min(cpu, cpl);
+  const cp  = (sc.usl - sc.lsl) / (6 * sigma);
+  return { cpk: parseFloat(cpk.toFixed(3)), cpu: parseFloat(cpu.toFixed(3)), cpl: parseFloat(cpl.toFixed(3)), cp: parseFloat(cp.toFixed(3)), sigma: parseFloat(sigma.toFixed(6)) };
+}
+
+function cpkClass(v){ return v >= 1.33 ? 'cpk-good' : v >= 1.0 ? 'cpk-warn' : 'cpk-bad'; }
+function cpkLabel(v){ return v >= 1.33 ? '✓ Capable' : v >= 1.0 ? '△ Marginal' : '✗ Incapable'; }
+
+/* ── Per-row live preview ─────────────────────────────────── */
+function previewScRow(si){
+  const pName = document.getElementById('selPart').value;
+  if(!pName) return;
+  const sc = parts[pName].scs[si];
+  const vals = [1,2,3,4,5].map(n=>parseFloat(document.getElementById(`sc${si}_m${n}`).value)).filter(v=>!isNaN(v));
+  const prev = document.getElementById(`sc-preview-${si}`);
+  const row  = document.getElementById(`sc-row-${si}`);
+  if(vals.length===5){
+    const xb = vals.reduce((a,b)=>a+b,0)/5;
+    const r  = Math.max(...vals)-Math.min(...vals);
+    const isOoc = xb > sc.usl || xb < sc.lsl;
+    prev.className = isOoc ? 'sc-entry-ooc' : 'sc-entry-ok';
+    prev.innerHTML = `X̄ = <strong>${xb.toFixed(4)}</strong> &nbsp; R = ${r.toFixed(4)} &nbsp;${isOoc?'⚠ OOC':'✓ OK'}`;
+    row.style.borderColor = isOoc ? '#F09595' : 'var(--border)';
+    row.style.background  = isOoc ? 'var(--red-bg)' : 'var(--bg2)';
+  } else {
+    prev.textContent = '';
+    row.style.borderColor = 'var(--border)';
+    row.style.background  = 'var(--bg2)';
+  }
+}
+
+function addLot(){
+  const pName = document.getElementById('selPart').value;
+  const lotNo = document.getElementById('lotNo').value.trim();
+  const date  = document.getElementById('measDate').value;
+  if(!pName) return alert('กรุณาเลือกชิ้นงาน');
+  if(!lotNo) return alert('กรุณาระบุ Lot No.');
+  if(!date)  return alert('กรุณาระบุวันที่');
+
+  const scs = parts[pName].scs || [];
+  if(!scs.length) return alert('ไม่มี SC Point');
+
+  // Validate: at least one SC must have all 5 values; incomplete SCs are skipped with warning
+  let savedCount = 0, oocAny = false;
+  const skipped = [];
+  const ym = date.substring(0,7);
+  if(!parts[pName].data) parts[pName].data = {};
+
+  scs.forEach((sc, si) => {
+    const vals = [1,2,3,4,5].map(n=>parseFloat(document.getElementById(`sc${si}_m${n}`).value));
+    if(vals.some(isNaN)){
+      skipped.push(sc.name);
+      return;  // skip this SC
+    }
+    const key  = getLotKey(pName, sc.name, ym);
+    if(!parts[pName].data[key]) parts[pName].data[key] = [];
+    const xbar = vals.reduce((a,b)=>a+b,0)/5;
+    const ooc  = xbar > sc.usl || xbar < sc.lsl;
+    if(ooc) oocAny = true;
+    parts[pName].data[key].push({
+      lotNo, date, vals,
+      xbar: parseFloat(xbar.toFixed(6)),
+      r:    parseFloat((Math.max(...vals)-Math.min(...vals)).toFixed(6)),
+      ooc
+    });
+    savedCount++;
+  });
+
+  if(!savedCount) return alert('กรุณาใส่ค่าวัดอย่างน้อย 1 SC Point ให้ครบ 5 ค่า');
+  document.getElementById('alertOOC').style.display = oocAny ? 'block' : 'none';
+  saveData();
+  updateQuickSummary(pName);
+  const skipMsg = skipped.length ? ` (ข้าม ${skipped.join(', ')} — ไม่ครบ 5 ค่า)` : '';
+  clearEntry(false);
+  showToast(oocAny ? `บันทึกแล้ว — ⚠ OOC!${skipMsg}` : `บันทึก ${savedCount} SC สำเร็จ${skipMsg}`, !oocAny);
+}
+
+function clearEntry(resetPart=false){
+  document.getElementById('lotNo').value = '';
+  if(resetPart){
+    document.getElementById('selPart').value = '';
+    renderEntryForm();
+  } else {
+    // just clear input values, keep SC rows visible
+    const pName = document.getElementById('selPart').value;
+    const scs = pName ? (parts[pName]?.scs || []) : [];
+    scs.forEach((sc, si) => {
+      [1,2,3,4,5].forEach(n=>{ document.getElementById(`sc${si}_m${n}`).value=''; });
+      document.getElementById(`sc-preview-${si}`).textContent = '';
+      const row = document.getElementById(`sc-row-${si}`);
+      if(row){ row.style.borderColor='var(--border)'; row.style.background='var(--bg2)'; }
+    });
+  }
+  document.getElementById('alertOOC').style.display = 'none';
+}
+
+function updateQuickSummary(pName){
+  const card = document.getElementById('quickSummaryCard');
+  const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const scs = (parts[pName]?.scs)||[];
+  if(!scs.length){ card.style.display='none'; return; }
+  // Show summary for ALL SCs this month
+  let totalLots=0, oocTotal=0, summaryRows='';
+  scs.forEach(sc => {
+    const key  = getLotKey(pName, sc.name, ym);
+    const lots = (parts[pName].data&&parts[pName].data[key]) || [];
+    if(!lots.length) return;
+    totalLots += lots.length;
+    const oocC = lots.filter(l=>l.ooc).length;
+    oocTotal += oocC;
+    const lims = calcLimits(lots);
+    const cpkD = calcCpk(lims, sc);
+    summaryRows += `
+      <div style="background:var(--bg2);border-radius:var(--radius);padding:.5rem .75rem;border:.5px solid var(--border);margin-bottom:6px">
+        <div style="font-size:12px;font-weight:600;margin-bottom:4px">${sc.name}</div>
+        <div class="metric-grid" style="margin-bottom:0">
+          <div class="metric" style="padding:.4rem .5rem"><div class="val" style="font-size:14px">${lots.length}</div><div class="lbl">Lots</div></div>
+          <div class="metric" style="padding:.4rem .5rem"><div class="val" style="font-size:14px">${lims.xdbar.toFixed(4)}</div><div class="lbl">X̄̄</div></div>
+          <div class="metric" style="padding:.4rem .5rem"><div class="val" style="font-size:14px">${lims.rbar.toFixed(4)}</div><div class="lbl">R̄</div></div>
+          ${cpkD ? `<div class="metric" style="padding:.4rem .5rem"><div class="val cpk-value ${cpkClass(cpkD.cpk)}" style="font-size:14px">${cpkD.cpk}</div><div class="lbl">Cpk</div></div>` : ''}
+          <div class="metric" style="padding:.4rem .5rem"><div class="val" style="font-size:14px;color:${oocC>0?'var(--red-text)':'var(--green-text)'}">${oocC}</div><div class="lbl">OOC</div></div>
+        </div>
+      </div>`;
+  });
+  if(!summaryRows){ card.style.display='none'; return; }
+  card.style.display = 'block';
+  document.getElementById('summaryTitle').textContent = `${pName} — ${monthLabel(ym)}`;
+  document.getElementById('summaryMetrics').innerHTML = summaryRows;
+}
+
+function renderChart(){
+  const pName = document.getElementById('chartPart').value;
+  const scName = document.getElementById('chartSC').value;
+  if(!pName||!scName){
+    if(xbarInst){xbarInst.destroy();xbarInst=null;}
+    if(rInst){rInst.destroy();rInst=null;}
+    document.getElementById('chartStats').style.display='none';
+    return;
+  }
+  const lots = getLotsForRange(pName, scName, drpStart||new Date(MONTHS[0]+'-01'), drpEnd||new Date(now.getFullYear(),now.getMonth()+1,0));
+  if(!lots.length){
+    if(xbarInst){xbarInst.destroy();xbarInst=null;}
+    if(rInst){rInst.destroy();rInst=null;}
+    document.getElementById('chartStats').style.display='none';
+    return;
+  }
+  const lims = calcLimits(lots);
+  const sc = parts[pName].scs.find(s=>s.name===scName);
+  const cpkData = calcCpk(lims, sc);
+  const labels = lots.map(l=>l.lotNo);
+  const isDark = matchMedia('(prefers-color-scheme:dark)').matches;
+  const textC = isDark ? '#B4B2A9' : '#5F5E5A';
+  const gridC = isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)';
+  const autoSkip = lots.length > 15;
+
+  if(xbarInst) xbarInst.destroy();
+  xbarInst = new Chart(document.getElementById('xbarChart'),{
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'X̄', data:lims.xbars, borderColor:'#185FA5', backgroundColor:'rgba(24,95,165,.1)', tension:.3, pointRadius:5, pointHoverRadius:7,
+        pointBackgroundColor: lots.map(l=>l.ooc?'#E24B4A':'#185FA5'),
+        pointBorderColor: lots.map(l=>l.ooc?'#E24B4A':'#185FA5')},
+      {label:'UCL', data:Array(lots.length).fill(+lims.ucl_x.toFixed(4)), borderColor:'#E24B4A', borderDash:[6,3], pointRadius:0, borderWidth:1.5},
+      {label:'CL',  data:Array(lots.length).fill(+lims.xdbar.toFixed(4)), borderColor:'#1D9E75', borderDash:[4,4], pointRadius:0, borderWidth:1.5},
+      {label:'LCL', data:Array(lots.length).fill(+lims.lcl_x.toFixed(4)), borderColor:'#E24B4A', borderDash:[6,3], pointRadius:0, borderWidth:1.5},
+      ...(sc?[
+        {label:'USL', data:Array(lots.length).fill(sc.usl), borderColor:'#D85A30', borderDash:[2,5], pointRadius:0, borderWidth:1},
+        {label:'LSL', data:Array(lots.length).fill(sc.lsl), borderColor:'#D85A30', borderDash:[2,5], pointRadius:0, borderWidth:1}
+      ]:[])
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{color:textC,font:{size:10},maxRotation:45,autoSkip},grid:{color:gridC}},
+               y:{ticks:{color:textC,font:{size:10}},grid:{color:gridC}} } }
+  });
+
+  if(rInst) rInst.destroy();
+  rInst = new Chart(document.getElementById('rChart'),{
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'R',     data:lims.ranges, borderColor:'#185FA5', backgroundColor:'rgba(24,95,165,.08)', tension:.3, pointRadius:4},
+      {label:'UCL_R', data:Array(lots.length).fill(+lims.ucl_r.toFixed(4)), borderColor:'#E24B4A', borderDash:[6,3], pointRadius:0, borderWidth:1.5},
+      {label:'R̄',    data:Array(lots.length).fill(+lims.rbar.toFixed(4)),  borderColor:'#1D9E75', borderDash:[4,4], pointRadius:0, borderWidth:1.5},
+      {label:'LCL_R', data:Array(lots.length).fill(+lims.lcl_r.toFixed(4)), borderColor:'#E24B4A', borderDash:[6,3], pointRadius:0, borderWidth:1.5}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{color:textC,font:{size:10},maxRotation:45,autoSkip},grid:{color:gridC}},
+               y:{min:0, ticks:{color:textC,font:{size:10}},grid:{color:gridC}} } }
+  });
+
+  document.getElementById('chartStats').style.display = 'block';
+  const oocCount = lots.filter(l=>l.ooc).length;
+  document.getElementById('clMetrics').innerHTML = `
+    <div class="metric"><div class="val">${lims.xdbar.toFixed(4)}</div><div class="lbl">X̄̄ CL</div></div>
+    <div class="metric"><div class="val" style="color:var(--red-text)">${lims.ucl_x.toFixed(4)}</div><div class="lbl">UCL (X̄)</div></div>
+    <div class="metric"><div class="val" style="color:var(--red-text)">${lims.lcl_x.toFixed(4)}</div><div class="lbl">LCL (X̄)</div></div>
+    <div class="metric"><div class="val">${lims.rbar.toFixed(4)}</div><div class="lbl">R̄ CL</div></div>
+    <div class="metric"><div class="val" style="color:var(--red-text)">${lims.ucl_r.toFixed(4)}</div><div class="lbl">UCL (R)</div></div>
+    ${cpkData ? `
+    <div class="metric">
+      <div class="val cpk-value ${cpkClass(cpkData.cpk)}">${cpkData.cpk}</div>
+      <div class="lbl">Cpk <span class="${cpkClass(cpkData.cpk)}" style="font-size:10px">${cpkLabel(cpkData.cpk)}</span></div>
+    </div>
+    <div class="metric"><div class="val">${cpkData.cp}</div><div class="lbl">Cp</div></div>
+    <div class="metric"><div class="val">${cpkData.cpu}</div><div class="lbl">Cpu</div></div>
+    <div class="metric"><div class="val">${cpkData.cpl}</div><div class="lbl">Cpl</div></div>
+    ` : ''}
+    <div class="metric"><div class="val" style="color:${oocCount>0?'var(--red-text)':'var(--green-text)'}">${oocCount}</div><div class="lbl">OOC Points</div></div>
+    <div class="metric"><div class="val">${lots.length}</div><div class="lbl">Total Lots</div></div>
+  `;
+  document.getElementById('cpkExplain').textContent = cpkData
+    ? `σ̂ = R̄/d₂ = ${lims.rbar.toFixed(4)}/${d2} = ${cpkData.sigma}   |   Cpk ≥ 1.33 = Capable, 1.00–1.33 = Marginal, < 1.00 = Incapable`
+    : '';
+}
+
+/* ── History ────────────────────────────────────────────────── */
+function loadHistory(){
+  const pName = document.getElementById('histPart').value;
+  const scName = document.getElementById('histSC').value;
+  const ym = histSelYM;
+  const tbody = document.getElementById('histBody');
+  tbody.innerHTML = '';
+  if(!pName||!scName||!ym) return;
+  const key = getLotKey(pName, scName, ym);
+  const lots = (parts[pName]&&parts[pName].data&&parts[pName].data[key]) || [];
+  const lims = lots.length ? calcLimits(lots) : null;
+  lots.forEach((l, idx)=>{
+    const isOOC = l.ooc || (lims && (l.xbar>lims.ucl_x || l.xbar<lims.lcl_x || l.r>lims.ucl_r));
+    const tr = document.createElement('tr');
+    if(isOOC) tr.className = 'ooc-row';
+    tr.innerHTML = `
+      <td>${l.lotNo}</td>
+      <td>${l.date.substring(5)}</td>
+      ${l.vals.map(v=>`<td>${v}</td>`).join('')}
+      <td>${l.xbar.toFixed(4)}</td>
+      <td>${l.r.toFixed(4)}</td>
+      <td><span class="status-badge ${isOOC?'badge-ooc':'badge-ok'}">${isOOC?'OOC':'OK'}</span></td>
+      <td>
+        <button class="btn btn-sm" style="height:22px;padding:0 8px;font-size:11px" onclick="openEditModal(${idx})">
+          <i class="ti ti-pencil"></i>
+        </button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+  if(!lots.length) tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text2);padding:1.5rem">ไม่มีข้อมูลในเดือนนี้</td></tr>';
+}
+
+/* ── Edit Modal ─────────────────────────────────────────────── */
+function openEditModal(idx){
+  const pName = document.getElementById('histPart').value;
+  const scName = document.getElementById('histSC').value;
+  const ym = histSelYM;
+  const key = getLotKey(pName, scName, ym);
+  const lot = parts[pName].data[key][idx];
+  document.getElementById('editIdx').value = idx;
+  document.getElementById('editLotNo').value = lot.lotNo;
+  document.getElementById('editDate').value = lot.date;
+  [1,2,3,4,5].forEach((n,i)=>{ document.getElementById('em'+n).value = lot.vals[i]; });
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('editModal').classList.remove('open');
+}
+
+function saveLotEdit(){
+  const pName = document.getElementById('histPart').value;
+  const scName = document.getElementById('histSC').value;
+  const ym = histSelYM;
+  const key = getLotKey(pName, scName, ym);
+  const idx = parseInt(document.getElementById('editIdx').value);
+  const lotNo = document.getElementById('editLotNo').value.trim();
+  const date = document.getElementById('editDate').value;
+  const vals = [1,2,3,4,5].map(i=>parseFloat(document.getElementById('em'+i).value));
+  if(!lotNo) return alert('กรุณาระบุ Lot No.');
+  if(!date) return alert('กรุณาระบุวันที่');
+  if(vals.some(isNaN)) return alert('กรุณาใส่ค่าวัดครบ 5 ค่า');
+  const sc = parts[pName].scs.find(s=>s.name===scName);
+  const xbar = vals.reduce((a,b)=>a+b,0)/5;
+  const ooc = sc && (xbar > sc.usl || xbar < sc.lsl);
+  parts[pName].data[key][idx] = {
+    lotNo, date, vals,
+    xbar: parseFloat(xbar.toFixed(6)),
+    r: parseFloat((Math.max(...vals)-Math.min(...vals)).toFixed(6)),
+    ooc: ooc || false
+  };
+  saveData();
+  closeModal();
+  loadHistory();
+  showToast('แก้ไข Lot สำเร็จ');
+}
+
+function deleteLot(){
+  const pName = document.getElementById('histPart').value;
+  const scName = document.getElementById('histSC').value;
+  const ym = histSelYM;
+  const key = getLotKey(pName, scName, ym);
+  const idx = parseInt(document.getElementById('editIdx').value);
+  if(!confirm('ลบ Lot นี้?')) return;
+  parts[pName].data[key].splice(idx, 1);
+  saveData();
+  closeModal();
+  loadHistory();
+  showToast('ลบ Lot แล้ว');
+}
+
+/* close modal on overlay click */
+document.getElementById('editModal').addEventListener('click', function(e){
+  if(e.target === this) closeModal();
+});
+
+function clearMonthData(){
+  const pName = document.getElementById('histPart').value;
+  const scName = document.getElementById('histSC').value;
+  const ym = histSelYM;
+  if(!pName||!scName||!ym) return alert('กรุณาเลือกข้อมูลที่ต้องการลบ');
+  if(!confirm(`ลบข้อมูลทั้งหมดของ ${pName}/${scName} เดือน ${monthLabel(ym)}?`)) return;
+  const key = getLotKey(pName, scName, ym);
+  if(parts[pName]&&parts[pName].data) delete parts[pName].data[key];
+  saveData(); loadHistory();
+  showToast('ลบข้อมูลเดือน '+monthLabel(ym)+' แล้ว');
+}
+
+function showTab(t){
+  ['entry','chart','setup','history'].forEach(id=>{
+    document.getElementById('pane-'+id).style.display = id===t ? 'block' : 'none';
+    document.getElementById('tab-'+id).classList.toggle('active', id===t);
+  });
+  if(t==='chart'){ setTimeout(()=>{ renderChart(); updateChartFilterInfo(); }, 50); }
+  if(t==='history') loadHistory();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CALENDAR PICKER  —  3 modes: day / month / year
+   Instances: S (chart start), E (chart end), H (history month)
+══════════════════════════════════════════════════════════════ */
+const WEEKDAYS_TH = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+const MONTHS_TH_S = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MONTHS_TH_L = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                     'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+/* state per instance */
+const calState = {
+  S: { mode:'day', viewY: now.getFullYear(), viewM: now.getMonth(), sel: null },
+  E: { mode:'day', viewY: now.getFullYear(), viewM: now.getMonth(), sel: null },
+  H: { mode:'month', viewY: now.getFullYear(), viewM: now.getMonth(), sel: null }
+};
+
+function isSameDay(a,b){ return a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
+function dateStr(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtDate(d){ if(!d) return ''; return `${d.getDate()} ${MONTHS_TH_S[d.getMonth()]} ${d.getFullYear()}`; }
+function fmtMonthYear(d){ if(!d) return ''; return `${MONTHS_TH_S[d.getMonth()]} ${d.getFullYear()}`; }
+
+/* ─── render ─────────────────────────────────────────────── */
+function calRender(id){
+  const st = calState[id];
+  const pop = document.getElementById('calPopup'+id);
+  if(!pop) return;
+
+  if(st.mode==='year')  { calRenderYear(id, pop, st); return; }
+  if(st.mode==='month') { calRenderMonth(id, pop, st); return; }
+  calRenderDay(id, pop, st);
+}
+
+function calRenderDay(id, pop, st){
+  const y=st.viewY, m=st.viewM;
+  const firstDow = new Date(y,m,1).getDay();
+  const daysInM  = new Date(y,m+1,0).getDate();
+  const todayStr = dateStr(now);
+  const selS = calState.S.sel, selE = calState.E.sel;
+
+  let cells='';
+  // blank padding
+  for(let i=0;i<firstDow;i++) cells+=`<button class="cal-cell" disabled></button>`;
+  for(let d=1;d<=daysInM;d++){
+    const dt = new Date(y,m,d);
+    const ds = dateStr(dt);
+    let cls='';
+    if(ds===todayStr) cls+=' today';
+    if(selS&&selE){
+      if(isSameDay(dt,selS)&&isSameDay(dt,selE)) cls+=' range-se sel';
+      else if(isSameDay(dt,selS)) cls+=' range-s';
+      else if(isSameDay(dt,selE)) cls+=' range-e';
+      else if(dt>selS&&dt<selE) cls+=' in-range';
+    } else if(selS&&isSameDay(dt,selS)) cls+=' sel';
+    else if(selE&&isSameDay(dt,selE)) cls+=' sel';
+    cells+=`<button class="cal-cell${cls}" onclick="calPickDay('${id}','${ds}')">${d}</button>`;
+  }
+
+  pop.innerHTML=`
+    <div class="cal-head">
+      <button class="cal-nav" onclick="calNav('${id}',-1)">&#8249;</button>
+      <span class="cal-title" onclick="calSetMode('${id}','month')">${MONTHS_TH_L[m]} ${y}</span>
+      <button class="cal-nav" onclick="calNav('${id}',1)">&#8250;</button>
+    </div>
+    <div class="cal-body">
+      <div class="cal-wdays">${WEEKDAYS_TH.map(w=>`<div class="cal-wday">${w}</div>`).join('')}</div>
+      <div class="cal-days">${cells}</div>
+    </div>
+    ${id==='S'||id==='E' ? `<div class="cal-footer">
+      <button class="cal-preset" onclick="calPreset(7)">7 วัน</button>
+      <button class="cal-preset" onclick="calPreset(30)">30 วัน</button>
+      <button class="cal-preset" onclick="calPreset(90)">3 เดือน</button>
+      <button class="cal-preset" onclick="calPreset(180)">6 เดือน</button>
+      <button class="cal-preset" onclick="calPreset(365)">1 ปี</button>
+    </div>` : ''}`;
+}
+
+function calRenderMonth(id, pop, st){
+  const y=st.viewY;
+  const selSel = st.sel;
+  let cells='';
+  for(let m=0;m<12;m++){
+    let cls='';
+    if(m===now.getMonth()&&y===now.getFullYear()) cls+=' cur-m';
+    if(selSel && selSel.getMonth()===m && selSel.getFullYear()===y) cls+=' sel';
+    cells+=`<button class="cal-mcell${cls}" onclick="calPickMonth('${id}',${m})">${MONTHS_TH_S[m]}</button>`;
+  }
+  pop.innerHTML=`
+    <div class="cal-head">
+      <button class="cal-nav" onclick="calNavYear('${id}',-1)">&#8249;</button>
+      <span class="cal-title" onclick="calSetMode('${id}','year')">${y}</span>
+      <button class="cal-nav" onclick="calNavYear('${id}',1)">&#8250;</button>
+    </div>
+    <div class="cal-months">${cells}</div>`;
+}
+
+function calRenderYear(id, pop, st){
+  const base = Math.floor(st.viewY/12)*12;
+  let cells='';
+  for(let i=base-1;i<=base+12;i++){
+    let cls='';
+    if(i===now.getFullYear()) cls+=' cur-y';
+    if(i<base||i>base+11) cls+=' out';
+    if(st.sel && st.sel.getFullYear()===i) cls+=' sel';
+    cells+=`<button class="cal-ycell${cls}" onclick="calPickYear('${id}',${i})">${i}</button>`;
+  }
+  pop.innerHTML=`
+    <div class="cal-head">
+      <button class="cal-nav" onclick="calNavDecade('${id}',-12)">&#8249;</button>
+      <span class="cal-title">${base}–${base+11}</span>
+      <button class="cal-nav" onclick="calNavDecade('${id}',12)">&#8250;</button>
+    </div>
+    <div class="cal-years">${cells}</div>`;
+}
+
+/* ─── navigation ─────────────────────────────────────────── */
+function calNav(id,dir){
+  const st=calState[id];
+  let m=st.viewM+dir, y=st.viewY;
+  if(m>11){m=0;y++;} if(m<0){m=11;y--;}
+  st.viewM=m; st.viewY=y; calRender(id);
+}
+function calNavYear(id,dir){ calState[id].viewY+=dir; calRender(id); }
+function calNavDecade(id,dir){ calState[id].viewY+=dir; calRender(id); }
+function calSetMode(id,mode){ calState[id].mode=mode; calRender(id); }
+
+/* ─── picking ────────────────────────────────────────────── */
+function calPickYear(id,y){
+  calState[id].viewY=y; calState[id].viewM=calState[id].viewM||0;
+  calState[id].mode='month'; calRender(id);
+}
+function calPickMonth(id,m){
+  calState[id].viewM=m;
+  if(id==='H'){
+    // history: picking month is the final selection
+    const y=calState[id].viewY;
+    const d=new Date(y,m,1);
+    calState[id].sel=d;
+    histSelYM = y+'-'+String(m+1).padStart(2,'0');
+    document.getElementById('calLabelH').textContent = fmtMonthYear(d);
+    calClose('H');
+    loadHistory();
+  } else {
+    calState[id].mode='day'; calRender(id);
+  }
+}
+function calPickDay(id,ds){
+  const dt=new Date(ds);
+  calState[id].sel=dt;
+  if(id==='S'){
+    drpStart=dt;
+    // if end is before start, reset end
+    if(drpEnd && drpEnd<drpStart){ drpEnd=null; calState.E.sel=null; document.getElementById('calLabelE').textContent='สิ้นสุด'; }
+    document.getElementById('calLabelS').textContent=fmtDate(dt);
+    calClose('S');
+    // auto-open end picker
+    if(!drpEnd){ setTimeout(()=>calToggle('E'),120); }
+    else { renderChart(); updateChartFilterInfo(); }
+  } else if(id==='E'){
+    drpEnd=dt;
+    if(drpStart && drpEnd<drpStart){ drpStart=drpEnd; calState.S.sel=drpEnd; document.getElementById('calLabelS').textContent=fmtDate(drpEnd); }
+    document.getElementById('calLabelE').textContent=fmtDate(dt);
+    calClose('E');
+    renderChart(); updateChartFilterInfo();
+  }
+}
+
+/* ─── preset (chart range) ───────────────────────────────── */
+function calPreset(days){
+  const end   = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const start = new Date(end); start.setDate(end.getDate()-(days-1));
+  drpStart=start; drpEnd=end;
+  calState.S.sel=start; calState.E.sel=end;
+  calState.S.viewY=start.getFullYear(); calState.S.viewM=start.getMonth();
+  calState.E.viewY=end.getFullYear();   calState.E.viewM=end.getMonth();
+  document.getElementById('calLabelS').textContent=fmtDate(start);
+  document.getElementById('calLabelE').textContent=fmtDate(end);
+  calClose('S'); calClose('E');
+  renderChart(); updateChartFilterInfo();
+}
+
+/* ─── open/close ──────────────────────────────────────────── */
+function calToggle(id){
+  const pop=document.getElementById('calPopup'+id);
+  const isOpen=pop.classList.contains('open');
+  // close all others
+  ['S','E','H'].forEach(x=>{ if(x!==id) document.getElementById('calPopup'+x).classList.remove('open'); });
+  if(isOpen){ pop.classList.remove('open'); return; }
+  // init view to selected date or today
+  const sel=calState[id].sel;
+  if(sel){ calState[id].viewY=sel.getFullYear(); calState[id].viewM=sel.getMonth(); }
+  else { calState[id].viewY=now.getFullYear(); calState[id].viewM=now.getMonth(); }
+  calRender(id);
+  pop.classList.add('open');
+}
+function calClose(id){ document.getElementById('calPopup'+id).classList.remove('open'); }
+
+/* close on outside click */
+document.addEventListener('click',function(e){
+  ['S','E','H'].forEach(id=>{
+    const wrap=document.getElementById('calWrap'+id);
+    if(wrap && !wrap.contains(e.target)) calClose(id);
+  });
+});
+
+/* ─── shared chart range state ───────────────────────────── */
+let drpStart=null, drpEnd=null;
+/* history selected YM string */
+let histSelYM='';
+
+function updateChartFilterInfo(){
+  const pName=document.getElementById('chartPart').value;
+  const scName=document.getElementById('chartSC').value;
+  const el=document.getElementById('chartFilterInfo');
+  if(el&&pName&&scName&&drpStart&&drpEnd)
+    el.textContent=`ชิ้นงาน: ${pName}  |  SC: ${scName}  |  ช่วงวันที่: ${fmtDate(drpStart)} – ${fmtDate(drpEnd)}`;
+}
+
+/* ── Print Chart ──────────────────────────────────────────────── */
+function printChart(){
+  const pName=document.getElementById('chartPart').value;
+  const scName=document.getElementById('chartSC').value;
+  if(!pName||!scName){ alert('กรุณาเลือกชิ้นงานและ SC Point ก่อนพิมพ์'); return; }
+  const rangeText=(drpStart&&drpEnd)?`${fmtDate(drpStart)} ถึง ${fmtDate(drpEnd)}`:'ทั้งหมด';
+  document.getElementById('printMeta').innerHTML=
+    `ชิ้นงาน: <strong>${pName}</strong> &nbsp;|&nbsp; SC Point: <strong>${scName}</strong> &nbsp;|&nbsp; ช่วงวันที่: <strong>${rangeText}</strong><br>พิมพ์เมื่อ: ${new Date().toLocaleString('th-TH')}`;
+  updateChartFilterInfo();
+  window.print();
+}
+
+document.getElementById('measDate').value = now.toISOString().substring(0,10);
+loadData();
+</script>
+</body>
+</html>
